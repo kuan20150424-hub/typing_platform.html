@@ -1,0 +1,1253 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TypingMaster Pro - 中英打字練習與管理平台</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter & Noto Sans TC -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        body {
+            font-family: 'Inter', 'Noto Sans TC', sans-serif;
+            background-color: #f8fafc;
+        }
+        /* 鍵盤按鍵動畫與樣式 */
+        .key-cap {
+            transition: all 0.1s ease;
+            box-shadow: 0 3px 0 #cbd5e1;
+        }
+        .key-cap:active, .key-active {
+            transform: translateY(2px);
+            box-shadow: 0 1px 0 #cbd5e1;
+        }
+        .key-target {
+            background-color: #3b82f6 !important;
+            color: white !important;
+            box-shadow: 0 3px 0 #1d4ed8 !important;
+            animation: pulse-blue 1.5s infinite;
+        }
+        @keyframes pulse-blue {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.05); }
+        }
+        /* 手指顏色標示 */
+        .finger-left-pinky { border-bottom: 4px solid #f43f5e; }
+        .finger-left-ring { border-bottom: 4px solid #f97316; }
+        .finger-left-middle { border-bottom: 4px solid #eab308; }
+        .finger-left-index { border-bottom: 4px solid #22c55e; }
+        .finger-right-index { border-bottom: 4px solid #06b6d4; }
+        .finger-right-middle { border-bottom: 4px solid #3b82f6; }
+        .finger-right-ring { border-bottom: 4px solid #6366f1; }
+        .finger-right-pinky { border-bottom: 4px solid #a855f7; }
+        .finger-thumb { border-bottom: 4px solid #64748b; }
+
+        /* 隱藏捲軸但保留功能 */
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    </style>
+</head>
+<body class="text-slate-800 antialiased min-h-screen flex flex-col">
+
+    <!-- 全域通知訊息框 (取代 alert) -->
+    <div id="toast-container" class="fixed top-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-full px-4 pointer-events-none"></div>
+
+    <!-- 頂部導覽列 -->
+    <header class="bg-white border-b border-slate-200 sticky top-0 z-40 shadow-sm">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 bg-blue-600 rounded-xl flex items-center justify-center text-white shadow-md shadow-blue-200">
+                    <i data-lucide="keyboard" class="w-6 h-6"></i>
+                </div>
+                <div>
+                    <h1 class="font-bold text-lg text-slate-900 leading-tight">TypingMaster <span class="text-blue-600">Pro</span></h1>
+                    <p class="text-xs text-slate-500 hidden sm:block">中英打字教學與家庭管理平台</p>
+                </div>
+            </div>
+
+            <!-- 雙網站切換器 (登入後顯示) -->
+            <div id="site-switcher" class="hidden flex items-center bg-slate-100 p-1 rounded-xl border border-slate-200">
+                <button onclick="switchSite('student')" id="btn-switch-student" class="px-3 py-1.5 rounded-lg text-sm font-medium transition-all flex items-center gap-1.5">
+                    <i data-lucide="monitor" class="w-4 h-4"></i>
+                    <span class="hidden sm:inline">打字練習端 (電腦)</span>
+                </button>
+                <button onclick="switchSite('parent')" id="btn-switch-parent" class="px-3 py-1.5 rounded-lg text-sm font-medium transition-all flex items-center gap-1.5">
+                    <i data-lucide="smartphone" class="w-4 h-4"></i>
+                    <span class="hidden sm:inline">家長/老師管理端</span>
+                </button>
+            </div>
+
+            <!-- 使用者資訊與登出 -->
+            <div id="user-menu" class="hidden flex items-center gap-3">
+                <div class="text-right hidden md:block">
+                    <div id="header-user-email" class="text-sm font-medium text-slate-700"></div>
+                    <div id="header-user-role" class="text-xs text-blue-600 font-semibold"></div>
+                </div>
+                <button onclick="logout()" class="p-2 text-slate-500 hover:text-red-600 hover:bg-red-50 rounded-xl transition-colors" title="登出">
+                    <i data-lucide="log-out" class="w-5 h-5"></i>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- 主內容區 -->
+    <main class="flex-1 flex flex-col">
+
+        <!-- 1. 登入/註冊頁面 -->
+        <section id="view-auth" class="flex-1 flex items-center justify-center p-4">
+            <div class="max-w-md w-full bg-white rounded-3xl shadow-xl border border-slate-100 overflow-hidden">
+                <div class="bg-gradient-to-br from-blue-600 to-indigo-700 p-8 text-white text-center">
+                    <div class="w-16 h-16 bg-white/20 backdrop-blur rounded-2xl flex items-center justify-center mx-auto mb-4">
+                        <i data-lucide="keyboard" class="w-8 h-8 text-white"></i>
+                    </div>
+                    <h2 class="text-2xl font-bold mb-1">歡迎使用 TypingMaster</h2>
+                    <p class="text-blue-100 text-sm">請選擇要進入的網站並使用信箱登入</p>
+                </div>
+
+                <div class="p-6 sm:p-8 space-y-6">
+                    <!-- 選擇進入哪個網站 -->
+                    <div class="grid grid-cols-2 gap-3">
+                        <label class="cursor-pointer">
+                            <input type="radio" name="login-target" value="student" checked class="peer sr-only">
+                            <div class="p-3 rounded-2xl border-2 border-slate-200 peer-checked:border-blue-600 peer-checked:bg-blue-50 text-center transition-all">
+                                <i data-lucide="monitor" class="w-6 h-6 mx-auto mb-1 text-slate-600 peer-checked:text-blue-600"></i>
+                                <div class="text-sm font-bold text-slate-800">打字練習端</div>
+                                <div class="text-[11px] text-slate-500">僅限電腦使用</div>
+                            </div>
+                        </label>
+                        <label class="cursor-pointer">
+                            <input type="radio" name="login-target" value="parent" class="peer sr-only">
+                            <div class="p-3 rounded-2xl border-2 border-slate-200 peer-checked:border-blue-600 peer-checked:bg-blue-50 text-center transition-all">
+                                <i data-lucide="users" class="w-6 h-6 mx-auto mb-1 text-slate-600 peer-checked:text-blue-600"></i>
+                                <div class="text-sm font-bold text-slate-800">家長/老師端</div>
+                                <div class="text-[11px] text-slate-500">電腦手機皆可</div>
+                            </div>
+                        </label>
+                    </div>
+
+                    <form id="auth-form" onsubmit="handleLogin(event)" class="space-y-4">
+                        <div>
+                            <label class="block text-sm font-medium text-slate-700 mb-1">電子信箱</label>
+                            <div class="relative">
+                                <i data-lucide="mail" class="w-5 h-5 text-slate-400 absolute left-3 top-3"></i>
+                                <input type="email" id="auth-email" required placeholder="example@mail.com"
+                                    class="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition-all">
+                            </div>
+                        </div>
+
+                        <div>
+                            <label class="block text-sm font-medium text-slate-700 mb-1">家庭代碼 (選填)</label>
+                            <div class="relative">
+                                <i data-lucide="key-round" class="w-5 h-5 text-slate-400 absolute left-3 top-3"></i>
+                                <input type="text" id="auth-family-code" placeholder="若加入現有家庭請輸入 (例: FAM-888)"
+                                    class="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition-all uppercase">
+                            </div>
+                            <p class="text-xs text-slate-500 mt-1">* 同一台電腦可同時登入「1 個練習端」與「1 個老師/家長端」帳號，互不干擾。</p>
+                        </div>
+
+                        <button type="submit" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 rounded-xl shadow-lg shadow-blue-200 transition-all active:scale-[0.98] flex items-center justify-center gap-2">
+                            <span>登入 / 註冊進入</span>
+                            <i data-lucide="arrow-right" class="w-4 h-4"></i>
+                        </button>
+                    </form>
+
+                    <!-- 快速體驗按鈕 -->
+                    <div class="pt-4 border-t border-slate-100">
+                        <p class="text-xs text-center text-slate-400 mb-3">快速體驗帳號 (已內建示範資料)</p>
+                        <div class="grid grid-cols-2 gap-2">
+                            <button onclick="quickDemoLogin('admin')" class="text-xs py-2 px-3 bg-indigo-50 text-indigo-700 rounded-lg font-medium hover:bg-indigo-100 transition-colors">
+                                管理員 (家長/老師)
+                            </button>
+                            <button onclick="quickDemoLogin('student')" class="text-xs py-2 px-3 bg-emerald-50 text-emerald-700 rounded-lg font-medium hover:bg-emerald-100 transition-colors">
+                                練習生 (小明)
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- 2. 電腦限定警告畫面 (若用手機開啟打字練習端) -->
+        <section id="view-desktop-only" class="hidden flex-1 flex items-center justify-center p-6 text-center">
+            <div class="max-w-md bg-white p-8 rounded-3xl shadow-xl border border-red-100">
+                <div class="w-16 h-16 bg-red-100 text-red-600 rounded-2xl flex items-center justify-center mx-auto mb-4">
+                    <i data-lucide="monitor-x" class="w-8 h-8"></i>
+                </div>
+                <h2 class="text-xl font-bold text-slate-900 mb-2">此網站僅限電腦使用</h2>
+                <p class="text-slate-600 text-sm mb-6">
+                    為了訓練正確的左右手盲打指法與實體鍵盤操作，打字練習端僅支援電腦版瀏覽器（螢幕寬度需大於 768px）。<br><br>
+                    您可以改用「家長/老師管理端」在手機上查看打字進度與指派任務。
+                </p>
+                <button onclick="switchSite('parent')" class="w-full py-3 bg-blue-600 text-white rounded-xl font-bold shadow-md hover:bg-blue-700 transition-colors">
+                    前往家長/老師管理端
+                </button>
+            </div>
+        </section>
+
+        <!-- 3. 網站一：打字練習端 (僅限電腦) -->
+        <section id="view-student" class="hidden max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+            <!-- 裝置綁定狀態與自動評估推薦 -->
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                <!-- 左側：個人狀態與家庭代碼 -->
+                <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm flex flex-col justify-between">
+                    <div>
+                        <div class="flex items-center justify-between mb-3">
+                            <span class="px-2.5 py-1 bg-emerald-100 text-emerald-700 text-xs font-bold rounded-full flex items-center gap-1">
+                                <span class="w-2 h-2 bg-emerald-500 rounded-full animate-pulse"></span>
+                                單一裝置綁定中
+                            </span>
+                            <span class="text-xs text-slate-500 font-mono" id="student-family-code-display">FAM-888</span>
+                        </div>
+                        <h3 class="text-lg font-bold text-slate-900">哈囉，準備好練習了嗎？</h3>
+                        <p class="text-xs text-slate-500 mt-1">此裝置目前僅保留您的帳號，所有練習成績將即時同步給家長與老師。</p>
+                    </div>
+                    <div class="mt-4 pt-4 border-t border-slate-100 flex items-center justify-between">
+                        <div>
+                            <div class="text-xs text-slate-500">目前總進度</div>
+                            <div class="text-xl font-bold text-blue-600" id="student-overall-progress">0%</div>
+                        </div>
+                        <button onclick="openSpeedTestModal()" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-bold rounded-xl shadow-sm transition-all flex items-center gap-1.5">
+                            <i data-lucide="gauge" class="w-4 h-4"></i>
+                            隨時測速
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 中間：自動評估推薦課程 -->
+                <div class="lg:col-span-2 bg-gradient-to-r from-blue-600 to-indigo-600 rounded-2xl p-5 text-white shadow-md flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+                    <div class="space-y-1">
+                        <div class="flex items-center gap-2 text-blue-100 text-xs font-bold uppercase tracking-wider">
+                            <i data-lucide="sparkles" class="w-4 h-4"></i>
+                            AI 自動評估推薦課程
+                        </div>
+                        <h3 id="auto-recommend-title" class="text-xl font-bold">基礎基準鍵：左手 F, D, S, A 與右手 J, K, L, ;</h3>
+                        <p id="auto-recommend-reason" class="text-sm text-blue-100">根據您最近的打字速度與準確率，系統建議您先穩固左右手基準鍵位。</p>
+                    </div>
+                    <button id="btn-start-recommended" onclick="startRecommendedLesson()" class="shrink-0 px-5 py-2.5 bg-white text-blue-700 font-bold rounded-xl shadow hover:bg-blue-50 transition-colors flex items-center gap-2">
+                        <i data-lucide="play" class="w-4 h-4 fill-current"></i>
+                        立即開始
+                    </button>
+                </div>
+            </div>
+
+            <!-- 任務通知列 (來自家長/老師派發) -->
+            <div id="student-tasks-bar" class="bg-amber-50 border border-amber-200 rounded-2xl p-4 hidden">
+                <div class="flex items-center gap-2 text-amber-800 font-bold text-sm mb-2">
+                    <i data-lucide="bell-ring" class="w-4 h-4"></i>
+                    家長/老師派發的新任務
+                </div>
+                <div id="student-tasks-list" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3"></div>
+            </div>
+
+            <!-- 課程選單與模式切換 -->
+            <div id="lesson-selector-panel" class="space-y-4">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <h2 class="text-lg font-bold text-slate-900 flex items-center gap-2">
+                        <i data-lucide="book-open" class="w-5 h-5 text-blue-600"></i>
+                        課程進度 (左右手教練教學 + 綜合練習)
+                    </h2>
+                    <div class="flex bg-slate-200/70 p-1 rounded-xl w-fit">
+                        <button onclick="filterLessons('all')" id="filter-all" class="px-3 py-1.5 rounded-lg text-sm font-medium bg-white shadow-sm text-slate-900">全部課程</button>
+                        <button onclick="filterLessons('en')" id="filter-en" class="px-3 py-1.5 rounded-lg text-sm font-medium text-slate-600 hover:text-slate-900">英打課程</button>
+                        <button onclick="filterLessons('zh')" id="filter-zh" class="px-3 py-1.5 rounded-lg text-sm font-medium text-slate-600 hover:text-slate-900">中打課程 (注音/詞彙)</button>
+                    </div>
+                </div>
+
+                <div id="lessons-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+                    <!-- 由 JS 動態生成課程卡片 -->
+                </div>
+            </div>
+
+            <!-- 互動打字練習區 (進入課程或測速後顯示) -->
+            <div id="typing-arena" class="hidden bg-white rounded-3xl border border-slate-200 shadow-lg p-6 space-y-6">
+                <!-- 頂部資訊列 -->
+                <div class="flex flex-wrap items-center justify-between gap-4 border-b border-slate-100 pb-4">
+                    <div class="flex items-center gap-3">
+                        <button onclick="exitTypingArena()" class="p-2 rounded-xl hover:bg-slate-100 text-slate-600 transition-colors">
+                            <i data-lucide="arrow-left" class="w-5 h-5"></i>
+                        </button>
+                        <div>
+                            <div class="flex items-center gap-2">
+                                <span id="arena-badge" class="px-2 py-0.5 text-xs font-bold rounded-md bg-blue-100 text-blue-700">左手教練</span>
+                                <h3 id="arena-title" class="font-bold text-lg text-slate-900">課程名稱</h3>
+                            </div>
+                            <p id="arena-desc" class="text-xs text-slate-500">請跟隨下方鍵盤提示與左右手顏色指引輸入</p>
+                        </div>
+                    </div>
+
+                    <!-- 即時數據 -->
+                    <div class="flex items-center gap-6">
+                        <div class="text-center">
+                            <div class="text-xs text-slate-500">速度 (WPM/字分)</div>
+                            <div id="live-wpm" class="text-2xl font-bold text-blue-600 font-mono">0</div>
+                        </div>
+                        <div class="text-center">
+                            <div class="text-xs text-slate-500">準確率</div>
+                            <div id="live-acc" class="text-2xl font-bold text-emerald-600 font-mono">100%</div>
+                        </div>
+                        <div class="text-center">
+                            <div class="text-xs text-slate-500">時間</div>
+                            <div id="live-time" class="text-2xl font-bold text-slate-700 font-mono">00:00</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 題目顯示區 -->
+                <div class="relative bg-slate-50 rounded-2xl p-6 sm:p-8 border-2 border-slate-200 focus-within:border-blue-500 transition-colors cursor-text" onclick="document.getElementById('typing-hidden-input').focus()">
+                    <div id="typing-display" class="text-2xl sm:text-3xl font-mono tracking-wider leading-relaxed break-words select-none min-h-[80px] flex flex-wrap content-start gap-x-1 gap-y-2">
+                        <!-- 動態字元 -->
+                    </div>
+                    <!-- 隱藏或透明的輸入框，用於支援中文輸入法 (IME) -->
+                    <input type="text" id="typing-hidden-input" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"
+                        class="absolute inset-0 w-full h-full opacity-0 cursor-text" placeholder="點擊此處開始打字">
+                </div>
+
+                <!-- 虛擬鍵盤與左右手教練指引 -->
+                <div class="bg-slate-100 rounded-2xl p-4 sm:p-6 border border-slate-200">
+                    <div class="flex items-center justify-between mb-3 text-xs text-slate-600">
+                        <div class="flex items-center gap-2 font-bold">
+                            <i data-lucide="hand" class="w-4 h-4 text-blue-600"></i>
+                            <span id="coach-tip">請使用對應顏色的手指按壓發亮的按鍵</span>
+                        </div>
+                        <div class="hidden sm:flex items-center gap-3">
+                            <span class="flex items-center gap-1"><span class="w-3 h-1 bg-rose-500 rounded"></span>左小指</span>
+                            <span class="flex items-center gap-1"><span class="w-3 h-1 bg-orange-500 rounded"></span>左無名</span>
+                            <span class="flex items-center gap-1"><span class="w-3 h-1 bg-yellow-500 rounded"></span>左中指</span>
+                            <span class="flex items-center gap-1"><span class="w-3 h-1 bg-green-500 rounded"></span>左食指</span>
+                            <span class="flex items-center gap-1"><span class="w-3 h-1 bg-cyan-500 rounded"></span>右食指</span>
+                            <span class="flex items-center gap-1"><span class="w-3 h-1 bg-blue-500 rounded"></span>右中指</span>
+                            <span class="flex items-center gap-1"><span class="w-3 h-1 bg-indigo-500 rounded"></span>右無名</span>
+                            <span class="flex items-center gap-1"><span class="w-3 h-1 bg-purple-500 rounded"></span>右小指</span>
+                        </div>
+                    </div>
+
+                    <!-- 鍵盤列 -->
+                    <div id="virtual-keyboard" class="flex flex-col gap-1.5 max-w-4xl mx-auto select-none">
+                        <!-- 由 JS 生成 -->
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- 4. 網站二：家長與老師管理端 (電腦與手機皆適用) -->
+        <section id="view-parent" class="hidden max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+            <!-- 頂部資訊卡片 -->
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+                    <div class="flex items-center justify-between text-slate-500 text-xs font-bold mb-1">
+                        <span>家庭專屬代碼</span>
+                        <button onclick="copyFamilyCode()" class="text-blue-600 hover:underline flex items-center gap-1">
+                            <i data-lucide="copy" class="w-3.5 h-3.5"></i>複製
+                        </button>
+                    </div>
+                    <div id="parent-family-code" class="text-2xl font-mono font-bold text-slate-900">FAM-888</div>
+                    <p class="text-xs text-slate-500 mt-1">請讓孩子或多位老師輸入此代碼加入</p>
+                </div>
+
+                <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+                    <div class="text-slate-500 text-xs font-bold mb-1">已綁定練習帳號</div>
+                    <div id="parent-student-count" class="text-2xl font-bold text-blue-600">2 位</div>
+                    <p class="text-xs text-slate-500 mt-1">即時追蹤速度 (WPM) 與準確率</p>
+                </div>
+
+                <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+                    <div class="text-slate-500 text-xs font-bold mb-1">我的管理權限</div>
+                    <div id="parent-my-role" class="text-2xl font-bold text-indigo-600">管理員</div>
+                    <p class="text-xs text-slate-500 mt-1">可指派任務及指定其他家長為管理員</p>
+                </div>
+            </div>
+
+            <!-- 功能分頁 -->
+            <div class="flex border-b border-slate-200 gap-6 overflow-x-auto no-scrollbar">
+                <button onclick="switchParentTab('dashboard')" id="tab-dashboard" class="pb-3 border-b-2 border-blue-600 text-blue-600 font-bold text-sm whitespace-nowrap flex items-center gap-2">
+                    <i data-lucide="activity" class="w-4 h-4"></i>練習速度監控
+                </button>
+                <button onclick="switchParentTab('tasks')" id="tab-tasks" class="pb-3 border-b-2 border-transparent text-slate-500 hover:text-slate-800 font-bold text-sm whitespace-nowrap flex items-center gap-2">
+                    <i data-lucide="list-todo" class="w-4 h-4"></i>派發任務管理
+                </button>
+                <button onclick="switchParentTab('members')" id="tab-members" class="pb-3 border-b-2 border-transparent text-slate-500 hover:text-slate-800 font-bold text-sm whitespace-nowrap flex items-center gap-2">
+                    <i data-lucide="shield-check" class="w-4 h-4"></i>成員與管理員權限
+                </button>
+            </div>
+
+            <!-- Tab 1: 練習速度監控 -->
+            <div id="parent-panel-dashboard" class="space-y-6">
+                <!-- 學生總覽卡片 -->
+                <div id="parent-students-list" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <!-- JS 動態生成 -->
+                </div>
+
+                <!-- 最近測驗紀錄表格 -->
+                <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+                    <div class="p-5 border-b border-slate-100 flex items-center justify-between">
+                        <h3 class="font-bold text-slate-900">近期測驗與練習紀錄</h3>
+                        <span class="text-xs text-slate-500">即時更新</span>
+                    </div>
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left text-sm">
+                            <thead class="bg-slate-50 text-slate-500 text-xs uppercase">
+                                <tr>
+                                    <th class="px-5 py-3">練習生</th>
+                                    <th class="px-5 py-3">項目</th>
+                                    <th class="px-5 py-3">類型</th>
+                                    <th class="px-5 py-3">速度</th>
+                                    <th class="px-5 py-3">準確率</th>
+                                    <th class="px-5 py-3">時間</th>
+                                </tr>
+                            </thead>
+                            <tbody id="parent-records-tbody" class="divide-y divide-slate-100">
+                                <!-- JS 動態生成 -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Tab 2: 派發任務管理 -->
+            <div id="parent-panel-tasks" class="hidden grid grid-cols-1 lg:grid-cols-3 gap-6">
+                <!-- 新增任務表單 -->
+                <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 h-fit">
+                    <h3 class="font-bold text-slate-900 mb-4 flex items-center gap-2">
+                        <i data-lucide="plus-circle" class="w-5 h-5 text-blue-600"></i>
+                        指派新打字任務
+                    </h3>
+                    <form id="assign-task-form" onsubmit="assignNewTask(event)" class="space-y-4">
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 mb-1">指派對象</label>
+                            <select id="task-target-student" class="w-full p-2.5 rounded-xl border border-slate-300 text-sm outline-none focus:ring-2 focus:ring-blue-500">
+                                <!-- JS 填充 -->
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 mb-1">任務內容</label>
+                            <select id="task-lesson" class="w-full p-2.5 rounded-xl border border-slate-300 text-sm outline-none focus:ring-2 focus:ring-blue-500">
+                                <!-- JS 填充 -->
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 mb-1">目標速度 (WPM / 字分)</label>
+                            <input type="number" id="task-goal-wpm" value="30" min="5" max="150"
+                                class="w-full p-2.5 rounded-xl border border-slate-300 text-sm outline-none focus:ring-2 focus:ring-blue-500">
+                        </div>
+                        <button type="submit" class="w-full py-2.5 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl text-sm shadow transition-colors">
+                            立即派發任務
+                        </button>
+                    </form>
+                </div>
+
+                <!-- 已派發任務清單 -->
+                <div class="lg:col-span-2 bg-white rounded-2xl border border-slate-200 shadow-sm p-5">
+                    <h3 class="font-bold text-slate-900 mb-4">已派發任務列表</h3>
+                    <div id="parent-tasks-list" class="space-y-3">
+                        <!-- JS 動態生成 -->
+                    </div>
+                </div>
+            </div>
+
+            <!-- Tab 3: 成員與管理員權限 -->
+            <div id="parent-panel-members" class="hidden space-y-6">
+                <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5">
+                    <div class="mb-4">
+                        <h3 class="font-bold text-slate-900">家長與老師團隊 (共同管理)</h3>
+                        <p class="text-xs text-slate-500">第一位登入的家長/老師為管理員，可將其他加入的家長或老師也設為管理員，一起管理與派發任務。</p>
+                    </div>
+                    <div id="parent-members-list" class="divide-y divide-slate-100">
+                        <!-- JS 動態生成 -->
+                    </div>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- 測速模式選擇 Modal -->
+    <div id="modal-speed-test" class="hidden fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+        <div class="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl space-y-5">
+            <div class="flex items-center justify-between">
+                <h3 class="text-xl font-bold text-slate-900">隨時打字速度測驗</h3>
+                <button onclick="closeSpeedTestModal()" class="p-1.5 rounded-lg hover:bg-slate-100 text-slate-500">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+            <p class="text-sm text-slate-600">請選擇測驗的語言與出題範圍，測完後成績會自動傳送給家長/老師端，並為您重新評估推薦課程。</p>
+            <div class="space-y-3">
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">測驗語言</label>
+                    <div class="grid grid-cols-2 gap-2">
+                        <label class="cursor-pointer">
+                            <input type="radio" name="test-lang" value="en" checked class="peer sr-only">
+                            <div class="p-2.5 text-center rounded-xl border-2 border-slate-200 peer-checked:border-blue-600 peer-checked:bg-blue-50 font-bold text-sm">英打測速</div>
+                        </label>
+                        <label class="cursor-pointer">
+                            <input type="radio" name="test-lang" value="zh" class="peer sr-only">
+                            <div class="p-2.5 text-center rounded-xl border-2 border-slate-200 peer-checked:border-blue-600 peer-checked:bg-blue-50 font-bold text-sm">中打測速</div>
+                        </label>
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">出題範圍</label>
+                    <div class="grid grid-cols-2 gap-2">
+                        <label class="cursor-pointer">
+                            <input type="radio" name="test-scope" value="learned" checked class="peer sr-only">
+                            <div class="p-2.5 text-center rounded-xl border-2 border-slate-200 peer-checked:border-emerald-600 peer-checked:bg-emerald-50 font-bold text-sm">
+                                僅限已教完課程
+                            </div>
+                        </label>
+                        <label class="cursor-pointer">
+                            <input type="radio" name="test-scope" value="all" class="peer sr-only">
+                            <div class="p-2.5 text-center rounded-xl border-2 border-slate-200 peer-checked:border-indigo-600 peer-checked:bg-indigo-50 font-bold text-sm">
+                                全部綜合題庫
+                            </div>
+                        </label>
+                    </div>
+                </div>
+            </div>
+            <button onclick="startSpeedTest()" class="w-full py-3 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl shadow-md transition-colors">
+                開始測速
+            </button>
+        </div>
+    </div>
+
+    <!-- 結算成績 Modal -->
+    <div id="modal-result" class="hidden fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+        <div class="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl text-center space-y-5">
+            <div class="w-16 h-16 bg-emerald-100 text-emerald-600 rounded-2xl flex items-center justify-center mx-auto">
+                <i data-lucide="trophy" class="w-8 h-8"></i>
+            </div>
+            <div>
+                <h3 class="text-2xl font-bold text-slate-900">練習完成！</h3>
+                <p class="text-sm text-slate-500 mt-1" id="result-subtitle">成績已即時同步至家長與老師端</p>
+            </div>
+            <div class="grid grid-cols-3 gap-3 bg-slate-50 p-4 rounded-2xl">
+                <div>
+                    <div class="text-xs text-slate-500">速度</div>
+                    <div id="res-wpm" class="text-2xl font-bold text-blue-600">0</div>
+                </div>
+                <div>
+                    <div class="text-xs text-slate-500">準確率</div>
+                    <div id="res-acc" class="text-2xl font-bold text-emerald-600">0%</div>
+                </div>
+                <div>
+                    <div class="text-xs text-slate-500">耗時</div>
+                    <div id="res-time" class="text-2xl font-bold text-slate-700">0s</div>
+                </div>
+            </div>
+            <div class="bg-blue-50 text-blue-800 p-3 rounded-xl text-xs text-left flex items-start gap-2">
+                <i data-lucide="sparkles" class="w-4 h-4 shrink-0 mt-0.5 text-blue-600"></i>
+                <div id="result-ai-feedback">系統已根據本次表現更新您的推薦課程！</div>
+            </div>
+            <button onclick="closeResultModal()" class="w-full py-3 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl shadow transition-colors">
+                返回課程大廳
+            </button>
+        </div>
+    </div>
+
+    <script>
+        // 初始化狀態與模擬資料庫
+        const appState = {
+            // 雙帳號插槽：同一台電腦可同時保留 1 個練習端帳號與 1 個家長/老師端帳號
+            studentAccount: null, // { email, role: 'student', familyCode, name, roleLabel }
+            parentAccount: null,  // { email, role: 'admin'|'member', familyCode, name, roleLabel }
+            currentSite: 'student', // 'student' | 'parent'
+            familyCode: 'FAM-888',
+            // 課程庫 (包含左右手教練與綜合練習)
+            lessons: [
+                {
+                    id: 'en-left-1',
+                    lang: 'en',
+                    type: 'coach',
+                    hand: '左手教練',
+                    title: '英打基礎 1：左手基準鍵',
+                    desc: '認識並熟練左手食指至小指的 F, D, S, A 鍵位。',
+                    text: 'asdf fdsa asdf dfsa fads sadd fasa asdf',
+                    completed: true
+                },
+                {
+                    id: 'en-right-1',
+                    lang: 'en',
+                    type: 'coach',
+                    hand: '右手教練',
+                    title: '英打基礎 2：右手基準鍵',
+                    desc: '認識並熟練右手食指至小指的 J, K, L, ; 鍵位。',
+                    text: 'jkl; ;lkj jkl; klj; j;lk l;kj jkl; ;lkj',
+                    completed: false
+                },
+                {
+                    id: 'en-mix-1',
+                    lang: 'en',
+                    type: 'practice',
+                    hand: '雙手合練',
+                    title: '英打綜合 1：基準鍵單字',
+                    desc: '將左右手基準鍵結合，開始輸入真實英文單字。',
+                    text: 'ask dad fall sad lad all flask salad glad',
+                    completed: false
+                },
+                {
+                    id: 'en-mix-2',
+                    lang: 'en',
+                    type: 'practice',
+                    hand: '雙手合練',
+                    title: '英打進階：常用短句練習',
+                    desc: '訓練整句流暢度與空白鍵節奏。',
+                    text: 'practice makes perfect keep typing every day',
+                    completed: false
+                },
+                {
+                    id: 'zh-left-1',
+                    lang: 'zh',
+                    type: 'coach',
+                    hand: '左手教練',
+                    title: '中打基礎 1：常用生活詞彙',
+                    desc: '請開啟中文輸入法，練習日常簡單詞彙。',
+                    text: '你好 謝謝 早安 晚安 沒關係 不客氣',
+                    completed: false
+                },
+                {
+                    id: 'zh-mix-1',
+                    lang: 'zh',
+                    type: 'practice',
+                    hand: '雙手合練',
+                    title: '中打綜合：短文節奏練習',
+                    desc: '訓練中文打字的連續性與選字速度。',
+                    text: '今天天氣真好我們一起去公園散步吧',
+                    completed: false
+                }
+            ],
+            // 家庭成員與管理員
+            members: [
+                { email: 'mom@example.com', name: '林媽媽 (第一位登入)', role: 'admin', isFirst: true },
+                { email: 'teacher@example.com', name: '陳老師', role: 'member', isFirst: false }
+            ],
+            // 綁定的練習生帳號
+            students: [
+                { id: 'stu-1', name: '王小明', email: 'ming@example.com', avgWpm: 28, avgAcc: 94, progress: 17 },
+                { id: 'stu-2', name: '王小華', email: 'hua@example.com', avgWpm: 42, avgAcc: 97, progress: 50 }
+            ],
+            // 派發的任務
+            tasks: [
+                { id: 't-1', studentId: 'stu-1', studentName: '王小明', lessonId: 'en-right-1', lessonTitle: '英打基礎 2：右手基準鍵', goalWpm: 25, assignedBy: '林媽媽', status: 'pending' }
+            ],
+            // 練習與測速紀錄
+            records: [
+                { id: 'r-1', studentName: '王小明', title: '英打基礎 1：左手基準鍵', type: '課程', wpm: 28, acc: 94, date: '今天 16:20' },
+                { id: 'r-2', studentName: '王小華', title: '全範圍綜合測速 (英)', type: '測速', wpm: 42, acc: 97, date: '昨天 19:45' }
+            ]
+        };
+
+        // 鍵盤配置與手指對應顏色
+        const keyboardRows = [
+            [
+                { k: 'q', f: 'left-pinky' }, { k: 'w', f: 'left-ring' }, { k: 'e', f: 'left-middle' }, { k: 'r', f: 'left-index' }, { k: 't', f: 'left-index' },
+                { k: 'y', f: 'right-index' }, { k: 'u', f: 'right-index' }, { k: 'i', f: 'right-middle' }, { k: 'o', f: 'right-ring' }, { k: 'p', f: 'right-pinky' }
+            ],
+            [
+                { k: 'a', f: 'left-pinky' }, { k: 's', f: 'left-ring' }, { k: 'd', f: 'left-middle' }, { k: 'f', f: 'left-index' }, { k: 'g', f: 'left-index' },
+                { k: 'h', f: 'right-index' }, { k: 'j', f: 'right-index' }, { k: 'k', f: 'right-middle' }, { k: 'l', f: 'right-ring' }, { k: ';', f: 'right-pinky' }
+            ],
+            [
+                { k: 'z', f: 'left-pinky' }, { k: 'x', f: 'left-ring' }, { k: 'c', f: 'left-middle' }, { k: 'v', f: 'left-index' }, { k: 'b', f: 'left-index' },
+                { k: 'n', f: 'right-index' }, { k: 'm', f: 'right-index' }, { k: ',', f: 'right-middle' }, { k: '.', f: 'right-ring' }, { k: '/', f: 'right-pinky' }
+            ],
+            [
+                { k: ' ', label: 'SPACE 空白鍵 (雙手大拇指)', f: 'thumb', wide: true }
+            ]
+        ];
+
+        // 當前練習狀態
+        let activePractice = null; // { lessonId, title, badge, text, lang, isTest, startTime, timerInterval, typedText }
+
+        // 初始化頁面
+        window.onload = () => {
+            lucide.createIcons();
+            renderVirtualKeyboard();
+            window.addEventListener('resize', checkDesktopRestriction);
+        };
+
+        // 顯示通知訊息
+        function showToast(msg, type = 'info') {
+            const container = document.getElementById('toast-container');
+            const colors = {
+                info: 'bg-slate-800 text-white',
+                success: 'bg-emerald-600 text-white',
+                warning: 'bg-amber-500 text-white',
+                error: 'bg-red-600 text-white'
+            };
+            const el = document.createElement('div');
+            el.className = `${colors[type]} px-4 py-3 rounded-xl shadow-lg text-sm font-medium pointer-events-auto transition-all transform translate-y-0 opacity-100`;
+            el.innerText = msg;
+            container.appendChild(el);
+            setTimeout(() => {
+                el.classList.add('opacity-0', 'translate-y-2');
+                setTimeout(() => el.remove(), 300);
+            }, 3000);
+        }
+
+        // 登入處理
+        function handleLogin(e) {
+            e.preventDefault();
+            const email = document.getElementById('auth-email').value.trim();
+            const target = document.querySelector('input[name="login-target"]:checked').value;
+            const inputCode = document.getElementById('auth-family-code').value.trim().toUpperCase();
+
+            if (!email) return;
+
+            const famCode = inputCode || appState.familyCode;
+            appState.familyCode = famCode;
+
+            // 檢查是否為第一位家長管理員
+            let role = 'student';
+            let roleLabel = '練習生';
+            if (target === 'parent') {
+                const existing = appState.members.find(m => m.email === email);
+                if (existing) {
+                    role = existing.role;
+                } else {
+                    role = appState.members.length === 0 ? 'admin' : 'member';
+                    appState.members.push({
+                        email,
+                        name: email.split('@')[0],
+                        role,
+                        isFirst: appState.members.length === 0
+                    });
+                }
+                roleLabel = role === 'admin' ? '管理員' : '家長/老師';
+                appState.parentAccount = { email, name: email.split('@')[0], role, roleLabel, familyCode: famCode };
+                showToast(`已登入家長/老師端：${email}`, 'success');
+            } else {
+                appState.studentAccount = { email, name: email.split('@')[0], role, roleLabel, familyCode: famCode };
+                showToast(`已登入練習端：${email}（此端僅保留一個練習帳號）`, 'success');
+            }
+
+            enterApp(target);
+        }
+
+        function quickDemoLogin(type) {
+            if (type === 'admin') {
+                appState.parentAccount = { email: 'mom@example.com', name: '林媽媽', role: 'admin', roleLabel: '管理員', familyCode: 'FAM-888' };
+                enterApp('parent');
+            } else {
+                appState.studentAccount = { email: 'ming@example.com', name: '王小明', role: 'student', roleLabel: '練習生', familyCode: 'FAM-888' };
+                enterApp('student');
+            }
+        }
+
+        function getActiveAccount() {
+            return appState.currentSite === 'parent' ? appState.parentAccount : appState.studentAccount;
+        }
+
+        function updateHeaderUserMenu() {
+            const acc = getActiveAccount();
+            const userMenu = document.getElementById('user-menu');
+            if (acc) {
+                userMenu.classList.remove('hidden');
+                document.getElementById('header-user-email').innerText = acc.email;
+                document.getElementById('header-user-role').innerText = acc.roleLabel;
+            } else {
+                userMenu.classList.add('hidden');
+            }
+        }
+
+        function enterApp(site) {
+            document.getElementById('view-auth').classList.add('hidden');
+            document.getElementById('site-switcher').classList.remove('hidden');
+            switchSite(site);
+            const acc = getActiveAccount();
+            if (acc) {
+                showToast(`歡迎回來，${acc.name}！`, 'success');
+            }
+        }
+
+        function logout() {
+            const target = appState.currentSite;
+            if (target === 'student') {
+                appState.studentAccount = null;
+                exitTypingArena();
+                showToast('已登出練習端帳號（老師端帳號仍保持登入）', 'info');
+            } else {
+                appState.parentAccount = null;
+                showToast('已登出家長/老師端帳號（練習端帳號仍保持登入）', 'info');
+            }
+
+            // 如果另一端還有登入，直接切換回去或顯示登入頁
+            if (target === 'student' && appState.parentAccount) {
+                switchSite('parent');
+            } else if (target === 'parent' && appState.studentAccount) {
+                switchSite('student');
+            } else {
+                document.getElementById('view-student').classList.add('hidden');
+                document.getElementById('view-parent').classList.add('hidden');
+                document.getElementById('view-desktop-only').classList.add('hidden');
+                document.getElementById('site-switcher').classList.add('hidden');
+                document.getElementById('user-menu').classList.add('hidden');
+                document.getElementById('view-auth').classList.remove('hidden');
+            }
+        }
+
+        // 切換兩個網站
+        function switchSite(site) {
+            appState.currentSite = site;
+            const btnStu = document.getElementById('btn-switch-student');
+            const btnPar = document.getElementById('btn-switch-parent');
+            const targetAcc = getActiveAccount();
+
+            // 更新切換按鈕樣式
+            if (site === 'student') {
+                btnStu.className = 'px-3 py-1.5 rounded-lg text-sm font-bold bg-white text-blue-600 shadow-sm flex items-center gap-1.5';
+                btnPar.className = 'px-3 py-1.5 rounded-lg text-sm font-medium text-slate-600 hover:text-slate-900 flex items-center gap-1.5';
+            } else {
+                btnPar.className = 'px-3 py-1.5 rounded-lg text-sm font-bold bg-white text-blue-600 shadow-sm flex items-center gap-1.5';
+                btnStu.className = 'px-3 py-1.5 rounded-lg text-sm font-medium text-slate-600 hover:text-slate-900 flex items-center gap-1.5';
+            }
+
+            updateHeaderUserMenu();
+
+            // 如果該端尚未登入，顯示登入表單並自動選取對應的單選按鈕
+            if (!targetAcc) {
+                document.getElementById('view-student').classList.add('hidden');
+                document.getElementById('view-parent').classList.add('hidden');
+                document.getElementById('view-desktop-only').classList.add('hidden');
+                document.getElementById('view-auth').classList.remove('hidden');
+                const radio = document.querySelector(`input[name="login-target"][value="${site}"]`);
+                if (radio) radio.checked = true;
+                lucide.createIcons();
+                return;
+            }
+
+            document.getElementById('view-auth').classList.add('hidden');
+            if (site === 'student') {
+                document.getElementById('view-parent').classList.add('hidden');
+                checkDesktopRestriction();
+                renderStudentView();
+            } else {
+                document.getElementById('view-student').classList.add('hidden');
+                document.getElementById('view-desktop-only').classList.add('hidden');
+                document.getElementById('view-parent').classList.remove('hidden');
+                renderParentView();
+            }
+            lucide.createIcons();
+        }
+
+        // 檢查是否為電腦版寬度
+        function checkDesktopRestriction() {
+            if (!appState.studentAccount || appState.currentSite !== 'student') return;
+            const isMobile = window.innerWidth < 768;
+            if (isMobile) {
+                document.getElementById('view-student').classList.add('hidden');
+                document.getElementById('view-desktop-only').classList.remove('hidden');
+            } else {
+                document.getElementById('view-desktop-only').classList.add('hidden');
+                document.getElementById('view-student').classList.remove('hidden');
+            }
+        }
+
+        // ================= 學生打字端邏輯 =================
+
+        function renderStudentView(filter = 'all') {
+            document.getElementById('student-family-code-display').innerText = appState.familyCode;
+            const completedCount = appState.lessons.filter(l => l.completed).length;
+            const pct = Math.round((completedCount / appState.lessons.length) * 100);
+            document.getElementById('student-overall-progress').innerText = `${pct}%`;
+
+            // AI 自動評估推薦下一個未完成課程
+            const nextLesson = appState.lessons.find(l => !l.completed) || appState.lessons[0];
+            document.getElementById('auto-recommend-title').innerText = nextLesson.title;
+            document.getElementById('auto-recommend-reason').innerText = `系統偵測到您已完成 ${completedCount} 堂課，建議接下來進行「${nextLesson.hand}」來平衡左右手速度。`;
+            document.getElementById('btn-start-recommended').setAttribute('data-lesson-id', nextLesson.id);
+
+            // 顯示派發任務
+            const stuTasks = appState.tasks.filter(t => t.status === 'pending');
+            const taskBar = document.getElementById('student-tasks-bar');
+            const taskList = document.getElementById('student-tasks-list');
+            if (stuTasks.length > 0) {
+                taskBar.classList.remove('hidden');
+                taskList.innerHTML = stuTasks.map(t => `
+                    <div class="bg-white p-3 rounded-xl border border-amber-200 flex items-center justify-between gap-2 shadow-sm">
+                        <div>
+                            <div class="text-xs font-bold text-slate-900">${t.lessonTitle}</div>
+                            <div class="text-[11px] text-slate-500">${t.assignedBy} 派發・目標 ${t.goalWpm} WPM</div>
+                        </div>
+                        <button onclick="startLesson('${t.lessonId}')" class="px-2.5 py-1.5 bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold rounded-lg shrink-0">
+                            去完成
+                        </button>
+                    </div>
+                `).join('');
+            } else {
+                taskBar.classList.add('hidden');
+            }
+
+            // 渲染課程卡片
+            const grid = document.getElementById('lessons-grid');
+            const filtered = filter === 'all' ? appState.lessons : appState.lessons.filter(l => l.lang === filter);
+            grid.innerHTML = filtered.map(l => `
+                <div class="bg-white rounded-2xl p-5 border ${l.completed ? 'border-emerald-200 bg-emerald-50/30' : 'border-slate-200'} shadow-sm hover:shadow-md transition-all flex flex-col justify-between">
+                    <div>
+                        <div class="flex items-center justify-between mb-3">
+                            <span class="px-2 py-0.5 rounded-md text-xs font-bold ${l.hand === '左手教練' ? 'bg-rose-100 text-rose-700' : l.hand === '右手教練' ? 'bg-cyan-100 text-cyan-700' : 'bg-indigo-100 text-indigo-700'}">
+                                ${l.hand}
+                            </span>
+                            ${l.completed ? '<span class="text-emerald-600 flex items-center gap-1 text-xs font-bold"><i data-lucide="check-circle-2" class="w-4 h-4"></i>已完成</span>' : ''}
+                        </div>
+                        <h4 class="font-bold text-slate-900 mb-1">${l.title}</h4>
+                        <p class="text-xs text-slate-500 leading-relaxed">${l.desc}</p>
+                    </div>
+                    <button onclick="startLesson('${l.id}')" class="mt-4 w-full py-2 rounded-xl text-sm font-bold transition-colors ${l.completed ? 'bg-slate-100 hover:bg-slate-200 text-slate-700' : 'bg-blue-600 hover:bg-blue-700 text-white shadow-sm'}">
+                        ${l.completed ? '再次練習' : '開始上課'}
+                    </button>
+                </div>
+            `).join('');
+            lucide.createIcons();
+        }
+
+        function filterLessons(lang) {
+            ['all', 'en', 'zh'].forEach(f => {
+                const btn = document.getElementById(`filter-${f}`);
+                btn.className = f === lang
+                    ? 'px-3 py-1.5 rounded-lg text-sm font-medium bg-white shadow-sm text-slate-900'
+                    : 'px-3 py-1.5 rounded-lg text-sm font-medium text-slate-600 hover:text-slate-900';
+            });
+            renderStudentView(lang);
+        }
+
+        function startRecommendedLesson() {
+            const id = document.getElementById('btn-start-recommended').getAttribute('data-lesson-id');
+            startLesson(id);
+        }
+
+        // 虛擬鍵盤生成
+        function renderVirtualKeyboard() {
+            const container = document.getElementById('virtual-keyboard');
+            container.innerHTML = keyboardRows.map(row => `
+                <div class="flex justify-center gap-1.5">
+                    ${row.map(keyObj => {
+                        const keyId = keyObj.k === ' ' ? 'space' : keyObj.k;
+                        const label = keyObj.label || keyObj.k.toUpperCase();
+                        const widthClass = keyObj.wide ? 'w-72 sm:w-96' : 'w-9 sm:w-12';
+                        return `<div id="key-${keyId}" class="key-cap finger-${keyObj.f} ${widthClass} h-10 sm:h-12 bg-white rounded-lg border border-slate-200 flex items-center justify-center font-bold text-sm text-slate-700">${label}</div>`;
+                    }).join('')}
+                </div>
+            `).join('');
+        }
+
+        // 開始課程練習
+        function startLesson(lessonId) {
+            const lesson = appState.lessons.find(l => l.id === lessonId);
+            if (!lesson) return;
+            launchArena({
+                lessonId: lesson.id,
+                title: lesson.title,
+                badge: lesson.hand,
+                desc: lesson.desc,
+                text: lesson.text,
+                lang: lesson.lang,
+                isTest: false
+            });
+        }
+
+        // 測速 Modal 控制
+        function openSpeedTestModal() { document.getElementById('modal-speed-test').classList.remove('hidden'); }
+        function closeSpeedTestModal() { document.getElementById('modal-speed-test').classList.add('hidden'); }
+
+        function startSpeedTest() {
+            const lang = document.querySelector('input[name="test-lang"]:checked').value;
+            const scope = document.querySelector('input[name="test-scope"]:checked').value;
+            closeSpeedTestModal();
+
+            let text = '';
+            if (lang === 'en') {
+                text = scope === 'learned'
+                    ? 'asdf fdsa ask dad fall sad lad all flask'
+                    : 'the quick brown fox jumps over the lazy dog keep practicing every day';
+            } else {
+                text = scope === 'learned'
+                    ? '你好 謝謝 早安 晚安 沒關係'
+                    : '學習打字需要耐心與恆心每天練習就能越來越快';
+            }
+
+            launchArena({
+                lessonId: null,
+                title: `${lang === 'en' ? '英打' : '中打'}測速 (${scope === 'learned' ? '已教完範圍' : '全部綜合題庫'})`,
+                badge: '速度測驗',
+                desc: '請盡力以最快且準確的速度完成下方文字！',
+                text,
+                lang,
+                isTest: true
+            });
+        }
+
+        function launchArena(config) {
+            activePractice = { ...config, startTime: null, timerInterval: null, typedText: '' };
+            document.getElementById('lesson-selector-panel').classList.add('hidden');
+            document.getElementById('typing-arena').classList.remove('hidden');
+            document.getElementById('arena-badge').innerText = config.badge;
+            document.getElementById('arena-title').innerText = config.title;
+            document.getElementById('arena-desc').innerText = config.desc;
+            document.getElementById('live-wpm').innerText = '0';
+            document.getElementById('live-acc').innerText = '100%';
+            document.getElementById('live-time').innerText = '00:00';
+
+            const input = document.getElementById('typing-hidden-input');
+            input.value = '';
+            input.oninput = handleTypingInput;
+            updateTypingDisplay();
+            setTimeout(() => input.focus(), 100);
+        }
+
+        function exitTypingArena() {
+            if (activePractice && activePractice.timerInterval) clearInterval(activePractice.timerInterval);
+            activePractice = null;
+            document.getElementById('typing-arena').classList.add('hidden');
+            document.getElementById('lesson-selector-panel').classList.remove('hidden');
+        }
+
+        function handleTypingInput(e) {
+            if (!activePractice) return;
+            const val = e.target.value;
+            if (!activePractice.startTime && val.length > 0) {
+                activePractice.startTime = Date.now();
+                activePractice.timerInterval = setInterval(updateLiveStats, 500);
+            }
+            activePractice.typedText = val;
+            updateTypingDisplay();
+            updateLiveStats();
+
+            if (val.length >= activePractice.text.length) {
+                finishPractice();
+            }
+        }
+
+        function updateTypingDisplay() {
+            if (!activePractice) return;
+            const target = activePractice.text;
+            const typed = activePractice.typedText;
+            const display = document.getElementById('typing-display');
+
+            display.innerHTML = target.split('').map((char, idx) => {
+                const displayChar = char === ' ' ? '&nbsp;' : char;
+                if (idx < typed.length) {
+                    const isCorrect = typed[idx] === char;
+                    return `<span class="${isCorrect ? 'text-emerald-600' : 'text-red-500 bg-red-100 rounded'}">${displayChar}</span>`;
+                } else if (idx === typed.length) {
+                    return `<span class="bg-blue-600 text-white rounded px-0.5 animate-pulse">${displayChar}</span>`;
+                }
+                return `<span class="text-slate-400">${displayChar}</span>`;
+            }).join('');
+
+            // 更新虛擬鍵盤高亮
+            document.querySelectorAll('.key-cap').forEach(k => k.classList.remove('key-target'));
+            const nextChar = target[typed.length];
+            if (nextChar && activePractice.lang === 'en') {
+                const keyId = nextChar === ' ' ? 'space' : nextChar.toLowerCase();
+                const el = document.getElementById(`key-${keyId}`);
+                if (el) el.classList.add('key-target');
+                document.getElementById('coach-tip').innerText = `下一個按鍵：「${nextChar === ' ' ? '空白鍵' : nextChar.toUpperCase()}」`;
+            } else if (activePractice.lang === 'zh') {
+                document.getElementById('coach-tip').innerText = '中打模式：請使用電腦輸入法輸入目標中文字';
+            }
+        }
+
+        function updateLiveStats() {
+            if (!activePractice || !activePractice.startTime) return;
+            const elapsedSec = Math.max(1, (Date.now() - activePractice.startTime) / 1000);
+            const mins = Math.floor(elapsedSec / 60).toString().padStart(2, '0');
+            const secs = Math.floor(elapsedSec % 60).toString().padStart(2, '0');
+            document.getElementById('live-time').innerText = `${mins}:${secs}`;
+
+            const typed = activePractice.typedText;
+            let correct = 0;
+            for (let i = 0; i < typed.length; i++) {
+                if (typed[i] === activePractice.text[i]) correct++;
+            }
+            const acc = typed.length > 0 ? Math.round((correct / typed.length) * 100) : 100;
+            const wpm = activePractice.lang === 'en'
+                ? Math.round((typed.length / 5) / (elapsedSec / 60))
+                : Math.round(typed.length / (elapsedSec / 60));
+
+            document.getElementById('live-wpm').innerText = wpm;
+            document.getElementById('live-acc').innerText = `${acc}%`;
+            return { wpm, acc, elapsedSec: Math.round(elapsedSec) };
+        }
+
+        function finishPractice() {
+            clearInterval(activePractice.timerInterval);
+            const stats = updateLiveStats();
+            const stuName = appState.studentAccount?.name || '王小明';
+
+            // 寫入紀錄同步給家長端
+            appState.records.unshift({
+                id: 'r-' + Date.now(),
+                studentName: stuName,
+                title: activePractice.title,
+                type: activePractice.isTest ? '測速' : '課程',
+                wpm: stats.wpm,
+                acc: stats.acc,
+                date: '剛剛'
+            });
+
+            // 標記課程完成與任務完成
+            if (activePractice.lessonId) {
+                const lesson = appState.lessons.find(l => l.id === activePractice.lessonId);
+                if (lesson) lesson.completed = true;
+                appState.tasks.forEach(t => {
+                    if (t.lessonId === activePractice.lessonId) t.status = 'completed';
+                });
+            }
+
+            // 顯示結算 Modal
+            document.getElementById('res-wpm').innerText = stats.wpm;
+            document.getElementById('res-acc').innerText = `${stats.acc}%`;
+            document.getElementById('res-time').innerText = `${stats.elapsedSec}s`;
+            document.getElementById('result-ai-feedback').innerText = stats.acc >= 95
+                ? '準確率極高！系統已為您解鎖並推薦下一階段的進階練習。'
+                : '建議可以放慢一點點速度，專注於正確的左右手指法，準確率會提升更快喔！';
+            document.getElementById('modal-result').classList.remove('hidden');
+        }
+
+        function closeResultModal() {
+            document.getElementById('modal-result').classList.add('hidden');
+            exitTypingArena();
+            renderStudentView();
+        }
+
+        // ================= 家長與老師管理端邏輯 =================
+
+        function renderParentView() {
+            document.getElementById('parent-family-code').innerText = appState.familyCode;
+            document.getElementById('parent-student-count').innerText = `${appState.students.length} 位`;
+            document.getElementById('parent-my-role').innerText = appState.parentAccount?.role === 'admin' ? '管理員' : '家長/老師';
+
+            // 學生卡片
+            document.getElementById('parent-students-list').innerHTML = appState.students.map(s => `
+                <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex items-center justify-between gap-4">
+                    <div class="flex items-center gap-3">
+                        <div class="w-12 h-12 rounded-2xl bg-blue-100 text-blue-700 font-bold flex items-center justify-center text-lg">
+                            ${s.name[0]}
+                        </div>
+                        <div>
+                            <h4 class="font-bold text-slate-900">${s.name}</h4>
+                            <p class="text-xs text-slate-500">${s.email}</p>
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-4 text-right">
+                        <div>
+                            <div class="text-xs text-slate-500">平均速度</div>
+                            <div class="font-bold text-blue-600 text-lg">${s.avgWpm} <span class="text-xs font-normal">WPM</span></div>
+                        </div>
+                        <div>
+                            <div class="text-xs text-slate-500">準確率</div>
+                            <div class="font-bold text-emerald-600 text-lg">${s.avgAcc}%</div>
+                        </div>
+                    </div>
+                </div>
+            `).join('');
+
+            // 紀錄表格
+            document.getElementById('parent-records-tbody').innerHTML = appState.records.map(r => `
+                <tr class="hover:bg-slate-50">
+                    <td class="px-5 py-3 font-medium text-slate-900">${r.studentName}</td>
+                    <td class="px-5 py-3 text-slate-700">${r.title}</td>
+                    <td class="px-5 py-3"><span class="px-2 py-0.5 rounded text-xs font-bold ${r.type === '測速' ? 'bg-indigo-100 text-indigo-700' : 'bg-blue-100 text-blue-700'}">${r.type}</span></td>
+                    <td class="px-5 py-3 font-mono font-bold text-blue-600">${r.wpm}</td>
+                    <td class="px-5 py-3 font-mono text-emerald-600">${r.acc}%</td>
+                    <td class="px-5 py-3 text-xs text-slate-500">${r.date}</td>
+                </tr>
+            `).join('');
+
+            // 任務表單下拉選單
+            document.getElementById('task-target-student').innerHTML = appState.students.map(s => `<option value="${s.id}">${s.name}</option>`).join('');
+            document.getElementById('task-lesson').innerHTML = appState.lessons.map(l => `<option value="${l.id}">${l.title}</option>`).join('');
+
+            // 已派發任務清單
+            document.getElementById('parent-tasks-list').innerHTML = appState.tasks.map(t => `
+                <div class="p-4 rounded-xl border border-slate-200 flex items-center justify-between gap-3">
+                    <div>
+                        <div class="flex items-center gap-2">
+                            <span class="px-2 py-0.5 rounded text-xs font-bold ${t.status === 'completed' ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700'}">
+                                ${t.status === 'completed' ? '已完成' : '進行中'}
+                            </span>
+                            <span class="font-bold text-sm text-slate-900">${t.lessonTitle}</span>
+                        </div>
+                        <div class="text-xs text-slate-500 mt-1">指派給：${t.studentName} ・ 目標 ${t.goalWpm} WPM ・ 由 ${t.assignedBy} 派發</div>
+                    </div>
+                </div>
+            `).join('');
+
+            // 成員與管理員權限清單
+            const isAdmin = appState.parentAccount?.role === 'admin';
+            document.getElementById('parent-members-list').innerHTML = appState.members.map(m => `
+                <div class="py-3 flex items-center justify-between gap-3">
+                    <div>
+                        <div class="font-bold text-sm text-slate-900 flex items-center gap-2">
+                            ${m.name}
+                            <span class="px-2 py-0.5 rounded text-[11px] font-bold ${m.role === 'admin' ? 'bg-indigo-100 text-indigo-700' : 'bg-slate-100 text-slate-600'}">
+                                ${m.role === 'admin' ? '管理員' : '家長/老師'}
+                            </span>
+                        </div>
+                        <div class="text-xs text-slate-500">${m.email}</div>
+                    </div>
+                    ${isAdmin && m.role !== 'admin' ? `
+                        <button onclick="promoteToAdmin('${m.email}')" class="px-3 py-1.5 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-bold rounded-lg transition-colors">
+                            設為管理員
+                        </button>
+                    ` : ''}
+                </div>
+            `).join('');
+
+            lucide.createIcons();
+        }
+
+        function switchParentTab(tab) {
+            ['dashboard', 'tasks', 'members'].forEach(t => {
+                document.getElementById(`parent-panel-${t}`).classList.toggle('hidden', t !== tab);
+                const btn = document.getElementById(`tab-${t}`);
+                btn.className = t === tab
+                    ? 'pb-3 border-b-2 border-blue-600 text-blue-600 font-bold text-sm whitespace-nowrap flex items-center gap-2'
+                    : 'pb-3 border-b-2 border-transparent text-slate-500 hover:text-slate-800 font-bold text-sm whitespace-nowrap flex items-center gap-2';
+            });
+        }
+
+        function assignNewTask(e) {
+            e.preventDefault();
+            const stuId = document.getElementById('task-target-student').value;
+            const lessonId = document.getElementById('task-lesson').value;
+            const goalWpm = document.getElementById('task-goal-wpm').value;
+            const stu = appState.students.find(s => s.id === stuId);
+            const lesson = appState.lessons.find(l => l.id === lessonId);
+
+            appState.tasks.unshift({
+                id: 't-' + Date.now(),
+                studentId: stu.id,
+                studentName: stu.name,
+                lessonId: lesson.id,
+                lessonTitle: lesson.title,
+                goalWpm,
+                assignedBy: appState.parentAccount?.name || '管理員',
+                status: 'pending'
+            });
+            renderParentView();
+            showToast(`已成功派發任務給 ${stu.name}！`, 'success');
+        }
+
+        function promoteToAdmin(email) {
+            const member = appState.members.find(m => m.email === email);
+            if (member) {
+                member.role = 'admin';
+                renderParentView();
+                showToast(`已將 ${member.name} 設為管理員，現在可以一起管理與派發任務。`, 'success');
+            }
+        }
+
+        function copyFamilyCode() {
+            const el = document.createElement('textarea');
+            el.value = appState.familyCode;
+            document.body.appendChild(el);
+            el.select();
+            document.execCommand('copy');
+            document.body.removeChild(el);
+            showToast(`已複製家庭代碼：${appState.familyCode}`, 'success');
+        }
+    </script>
+</body>
+</html>
